@@ -1,4 +1,24 @@
 const korean = {
+  "Claude subscription · Claude Code": "Claude 구독 · Claude Code",
+  "Uses your own Claude Code sign-in and Claude plan limits. Opensky never sees the sign-in. Anthropic receives prompts and screenshots on demand. Voice uses local Whisper.":
+    "사용자의 Claude Code 로그인과 Claude 요금제의 사용 한도를 이용합니다. Opensky는 로그인 정보를 볼 수 없습니다. 요청 시 Anthropic에 프롬프트와 화면 캡처가 전송됩니다. 음성은 로컬 Whisper에서 처리합니다.",
+  "Connecting to Claude Code…": "Claude Code에 연결 중…",
+  "Install Claude Code, sign in with your Claude account, then refresh Settings.":
+    "Claude Code를 설치하고 Claude 계정으로 로그인한 다음 설정을 새로고침하세요.",
+  "Claude Code isn’t signed in with a Claude plan. Run claude auth login in a terminal, then try again.":
+    "Claude Code가 Claude 요금제로 로그인되어 있지 않습니다. 터미널에서 claude auth login을 실행한 다음 다시 시도하세요.",
+  "Claude Code started with tools Opensky can’t allow. Update Claude Code and try again.":
+    "Claude Code가 Opensky에서 허용할 수 없는 도구와 함께 시작되었습니다. Claude Code를 업데이트하고 다시 시도하세요.",
+  "You’ve reached your Claude plan’s usage limit. Try again later.":
+    "Claude 요금제의 사용 한도에 도달했습니다. 나중에 다시 시도하세요.",
+  "Claude Code took too long to reply. Try a shorter request.":
+    "Claude Code의 응답이 너무 오래 걸렸습니다. 요청을 더 짧게 해 보세요.",
+  "Claude declined this request. Nothing else ran.":
+    "Claude가 이 요청을 거부했습니다. 그 밖에 실행된 작업은 없습니다.",
+  "Claude’s reply was cut off. Nothing from it ran.":
+    "Claude의 응답이 중간에 잘렸습니다. 이 응답의 작업은 실행되지 않았습니다.",
+  "Claude Code couldn’t finish this request. Check that claude works in a terminal, then try again.":
+    "Claude Code가 요청을 완료하지 못했습니다. 터미널에서 claude가 작동하는지 확인한 다음 다시 시도하세요.",
   "Choose TrustedRouter for this key.":
     "이 키를 사용하려면 TrustedRouter를 선택하세요.",
   "TrustedRouter and the model provider receive prompts and screenshots on demand. Voice uses local Whisper.":
@@ -398,6 +418,26 @@ const korean = {
 };
 
 const simplifiedChinese = {
+  "Claude subscription · Claude Code": "Claude 订阅 · Claude Code",
+  "Uses your own Claude Code sign-in and Claude plan limits. Opensky never sees the sign-in. Anthropic receives prompts and screenshots on demand. Voice uses local Whisper.":
+    "使用你自己的 Claude Code 登录信息，受 Claude 套餐额度限制。Opensky 无法看到登录信息。需要时会将提示词和截图发送给 Anthropic。语音由本地 Whisper 处理。",
+  "Connecting to Claude Code…": "正在连接 Claude Code…",
+  "Install Claude Code, sign in with your Claude account, then refresh Settings.":
+    "请安装 Claude Code，使用 Claude 账户登录，然后刷新设置。",
+  "Claude Code isn’t signed in with a Claude plan. Run claude auth login in a terminal, then try again.":
+    "Claude Code 未使用 Claude 套餐登录。请在终端运行 claude auth login，然后重试。",
+  "Claude Code started with tools Opensky can’t allow. Update Claude Code and try again.":
+    "Claude Code 启动时带有 Opensky 不允许的工具。请更新 Claude Code 后重试。",
+  "You’ve reached your Claude plan’s usage limit. Try again later.":
+    "已达到 Claude 套餐的使用上限。请稍后重试。",
+  "Claude Code took too long to reply. Try a shorter request.":
+    "Claude Code 响应时间过长。请缩短请求后重试。",
+  "Claude declined this request. Nothing else ran.":
+    "Claude 拒绝了此请求。未执行其他操作。",
+  "Claude’s reply was cut off. Nothing from it ran.":
+    "Claude 的回复被截断。其中的操作均未执行。",
+  "Claude Code couldn’t finish this request. Check that claude works in a terminal, then try again.":
+    "Claude Code 未能完成此请求。请确认 claude 可在终端中正常运行，然后重试。",
   "Choose TrustedRouter for this key.": "要使用此密钥，请选择 TrustedRouter。",
   "TrustedRouter and the model provider receive prompts and screenshots on demand. Voice uses local Whisper.":
     "提示词和截图会按需发送给 TrustedRouter 和模型提供商。语音由本地 Whisper 处理。",
@@ -877,6 +917,26 @@ const simplifiedChinese = {
 };
 
 const traditionalChinese = {
+  "Claude subscription · Claude Code": "Claude 訂閱 · Claude Code",
+  "Uses your own Claude Code sign-in and Claude plan limits. Opensky never sees the sign-in. Anthropic receives prompts and screenshots on demand. Voice uses local Whisper.":
+    "使用你自己的 Claude Code 登入資訊，受 Claude 方案用量限制。Opensky 無法看到登入資訊。需要時會將提示詞和螢幕截圖傳送給 Anthropic。語音由本機 Whisper 處理。",
+  "Connecting to Claude Code…": "正在連線至 Claude Code…",
+  "Install Claude Code, sign in with your Claude account, then refresh Settings.":
+    "請安裝 Claude Code，使用 Claude 帳號登入，然後重新整理設定。",
+  "Claude Code isn’t signed in with a Claude plan. Run claude auth login in a terminal, then try again.":
+    "Claude Code 未使用 Claude 方案登入。請在終端機執行 claude auth login，然後再試一次。",
+  "Claude Code started with tools Opensky can’t allow. Update Claude Code and try again.":
+    "Claude Code 啟動時帶有 Opensky 不允許的工具。請更新 Claude Code 後再試一次。",
+  "You’ve reached your Claude plan’s usage limit. Try again later.":
+    "已達到 Claude 方案的用量上限。請稍後再試。",
+  "Claude Code took too long to reply. Try a shorter request.":
+    "Claude Code 回應時間過長。請縮短請求後再試一次。",
+  "Claude declined this request. Nothing else ran.":
+    "Claude 拒絕了這項請求。未執行其他動作。",
+  "Claude’s reply was cut off. Nothing from it ran.":
+    "Claude 的回覆遭到截斷。其中的動作均未執行。",
+  "Claude Code couldn’t finish this request. Check that claude works in a terminal, then try again.":
+    "Claude Code 無法完成這項請求。請確認 claude 可在終端機中正常執行，然後再試一次。",
   "Choose TrustedRouter for this key.": "要使用此金鑰，請選擇 TrustedRouter。",
   "TrustedRouter and the model provider receive prompts and screenshots on demand. Voice uses local Whisper.":
     "提示詞和螢幕截圖會按需傳送給 TrustedRouter 和模型供應商。語音由本機 Whisper 處理。",
