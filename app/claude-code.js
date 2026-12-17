@@ -41,6 +41,8 @@ const messages = {
     "Claude Code couldn’t finish this request. Check that claude works in a terminal, then try again.",
 };
 const connecting = "Connecting to Claude Code…";
+const forgotten =
+  "The earlier conversation is no longer available. Please ask again with the details.";
 const failure = (name) => Error(messages[name]);
 
 function command(env = process.env, exists = existsSync) {
@@ -311,12 +313,11 @@ class Session {
     this.idle = true;
     this.watch();
     // Tells accounts apart in memory. It is never shown, stored or sent.
-    const { email, organization } = account;
-    this.opened(
-      typeof email === "string" && email
-        ? JSON.stringify([email, organization])
-        : null,
+    // Both names must be there, otherwise two accounts could look the same.
+    const names = [account.email, account.organization].map((name) =>
+      typeof name === "string" ? name.trim() : "",
     );
+    this.opened(names.every(Boolean) ? JSON.stringify(names) : null);
   }
   // An older CLI could ignore an option. Never act for one with other tools.
   check({ tools, mcp_servers: servers, plugins = [], apiKeySource }) {
@@ -520,24 +521,22 @@ class ClaudeCode {
       }
       if (signal.aborted) return;
       this.status(this.tr?.(connecting) ?? connecting);
-      let dialogue;
-      for (;;) {
-        // A question about the conversation gets no screenshot and no tool.
-        dialogue = conversation(text, this.history);
-        session = new Session(this.model || models[0], {
-          start: this.start,
-          dialogue: dialogue?.[0].content,
-        });
-        // Check the account first. Without a plan, no screenshot is taken.
-        const account = await session.ready;
-        if (signal.aborted) return;
-        const same = account !== null && account === this.account;
-        this.account = account;
-        if (same || !this.history.length) break;
+      // A question about the conversation gets no screenshot and no tool. That
+      // stays so for the whole request, whatever the account check finds.
+      const dialogue = conversation(text, this.history);
+      session = new Session(this.model || models[0], {
+        start: this.start,
+        dialogue: dialogue?.[0].content,
+      });
+      // Check the account first. Without a plan, no screenshot is taken.
+      const account = await session.ready;
+      if (signal.aborted) return;
+      const same = account !== null && account === this.account;
+      this.account = account;
+      if (!same && this.history.length) {
         // Another or an unknown account must not see the earlier requests.
         this.history = [];
-        if (!dialogue) break;
-        session.close();
+        if (dialogue) return this.done(this.tr?.(forgotten) ?? forgotten);
       }
       const turn = { signal, invalid: 0 };
       if (!dialogue) this.status("Looking…");

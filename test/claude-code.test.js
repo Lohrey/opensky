@@ -287,32 +287,82 @@ test("the account is checked again for every request", async () => {
 
 test("earlier requests stay with the account that made them", async () => {
   const other = { ...plan, email: "second@example.com" };
-  const unknown = { ...plan, email: undefined };
+  const padded = { ...plan, email: " first@example.com " };
+  const unknown = [
+    { email: undefined },
+    { email: null },
+    { email: "" },
+    { email: " \t\n" },
+    { organization: undefined },
+    { organization: "" },
+    { organization: "  " },
+  ].map((names) => ({ ...plan, ...names }));
   for (const [first, second, kept] of [
     [plan, plan, true],
+    [plan, padded, true],
     [plan, other, false],
     [plan, { ...plan, organization: "Other" }, false],
-    [unknown, unknown, false],
+    ...unknown.flatMap((account) => [
+      [account, account, false],
+      [plan, account, false],
+      [account, plan, false],
+    ]),
   ]) {
     const cli = { account: first };
     const { bot, log } = client((cli) => cli.answer("Saved"), { cli });
     await bot.ask("Save the private form");
     cli.account = second;
     await bot.ask("Click Next");
+    assert.deepEqual(log.errors, []);
     const sent = JSON.stringify(log.clis[1].prompt);
     assert.equal(/private form/.test(sent), kept);
+    assert.equal(/Saved/.test(sent), kept);
     assert.doesNotMatch(sent, /example\.com/);
+    assert.equal(log.frames, 2);
+  }
+});
 
-    // A follow-up has nothing to refer to anymore, so it looks at the screen.
-    cli.account = first;
-    const frames = log.frames;
+test("a follow-up stays text-only when the account changes", async () => {
+  const other = { ...plan, email: "second@example.com" };
+  const unknown = { ...plan, email: undefined };
+  const blank = { ...plan, email: " " };
+  for (const [first, second] of [
+    [plan, other],
+    [plan, unknown],
+    [plan, blank],
+    [unknown, unknown],
+    [blank, blank],
+  ]) {
+    const calls = { frame: 0, observe: 0, act: 0 };
+    const cli = { account: first };
+    const { bot, log } = client((cli) => cli.answer("Saved"), {
+      cli,
+      frame: async () => screen("f" + ++calls.frame),
+      observe: async () => (calls.observe++, ""),
+      act: async () => void calls.act++,
+      tr: (text) => "tr: " + text,
+    });
+    await bot.ask("Save the private form");
+    assert.deepEqual(calls, { frame: 1, observe: 1, act: 0 });
+    cli.account = second;
     await bot.ask("What did I just ask?");
-    const last = log.clis.at(-1);
-    assert.equal(log.frames - frames, kept ? 0 : 1);
-    assert.equal(last.args.includes("--mcp-config"), !kept);
-    if (!kept) assert.doesNotMatch(JSON.stringify(last.prompt), /Click Next/);
+    // Nothing was looked at, sent or done. The app asks for the details itself.
+    assert.deepEqual(calls, { frame: 1, observe: 1, act: 0 });
+    assert.equal(log.clis.length, 2);
+    for (const flag of ["--mcp-config", "--allowedTools"])
+      assert.equal(log.clis[1].args.includes(flag), false);
+    assert.equal(log.clis[1].prompt, undefined);
+    assert.equal(log.clis[1].killed, true);
+    assert.match(log.done[1], /^tr: The earlier conversation is no longer/);
     assert.deepEqual(log.errors, []);
-    assert(log.clis.every((cli) => cli.killed));
+    assert.deepEqual(bot.history, []);
+
+    // An explicit request about the screen starts over with a fresh frame.
+    await bot.ask("Read the page heading.");
+    assert.deepEqual(calls, { frame: 2, observe: 2, act: 0 });
+    assert(log.clis[2].args.includes("--mcp-config"));
+    assert.doesNotMatch(JSON.stringify(log.clis[2].prompt), /private form/);
+    assert.deepEqual(log.errors, []);
   }
 });
 
