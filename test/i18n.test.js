@@ -35,6 +35,25 @@ test("German regional variants select German and keep command syntax in English"
     privacy,
     /Mikrofon und Hauptbildschirm an OpenRouter und Google, bis du stoppst.*API-Kosten/,
   );
+  // Sharing control names must say who receives them and what they can hold.
+  assert.match(
+    translate("de", "Share control names with the model"),
+    /an das Modell senden/,
+  );
+  assert.match(
+    translate(
+      "de",
+      "Opensky checks targets locally. This also sends active window labels and positions with screen requests. Labels may include private text you can’t see.",
+    ),
+    /Beschriftungen und Positionen.*an das Modell.*privater Text.*nicht siehst/,
+  );
+  for (const path of ["/chat/completions", "/openai/v1/chat/completions"])
+    assert.equal(
+      translate("de", "Use HTTPS or a local server. Opensky adds {path}.", {
+        path,
+      }),
+      `HTTPS oder ein lokaler Server. Opensky ergänzt ${path}.`,
+    );
 });
 
 test("the approval reset notice uses the localized Settings option", () => {

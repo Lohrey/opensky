@@ -438,9 +438,10 @@ const german = {
     "Im aktiven Fenster gibt es keine nutzbaren Bedienelemente.",
   "Stop live sharing before showing numbers.":
     "Beende das Live-Teilen, bevor du Nummern anzeigst.",
-  "Share control names with the model": "Namen von Bedienelementen mitsenden",
+  "Share control names with the model":
+    "Namen von Bedienelementen an das Modell senden",
   "Opensky checks targets locally. This also sends active window labels and positions with screen requests. Labels may include private text you can’t see.":
-    "Opensky prüft Ziele lokal. Mit dieser Option gehen bei Bildschirmanfragen auch Beschriftungen und Positionen des aktiven Fensters mit. Darin kann privater Text stehen, den du nicht siehst.",
+    "Opensky prüft Ziele lokal. Mit dieser Option gehen bei Bildschirmanfragen auch Beschriftungen und Positionen aus dem aktiven Fenster an das Modell. Darin kann privater Text stehen, den du nicht siehst.",
   "Review this action": "Aktion prüfen",
   "Waiting for approval": "Wartet auf deine Freigabe",
   "Connection changed. Action approval was reset to {mode}. You can change it in Settings.":
@@ -533,8 +534,8 @@ const german = {
   "OpenAI-compatible API": "OpenAI-kompatible API",
   "Base URL": "Basis-URL",
   "API key (optional)": "API-Schlüssel (optional)",
-  "Use HTTPS or a local server. Opensky adds /chat/completions.":
-    "HTTPS oder ein lokaler Server. Opensky ergänzt /chat/completions.",
+  "Use HTTPS or a local server. Opensky adds {path}.":
+    "HTTPS oder ein lokaler Server. Opensky ergänzt {path}.",
   "Saving a new URL clears the previous key and turns off automatic listening.":
     "Eine neue URL löscht beim Speichern den alten Schlüssel und schaltet automatisches Zuhören aus.",
   "Save the new API URL first. You can then turn on automatic listening here.":
