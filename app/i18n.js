@@ -3,6 +3,8 @@ const korean = {
   "Uses your own Claude Code sign-in and Claude plan limits. Opensky never sees the sign-in. Anthropic receives prompts and screenshots on demand. Voice uses local Whisper.":
     "사용자의 Claude Code 로그인과 Claude 요금제의 사용 한도를 이용합니다. Opensky는 로그인 정보를 볼 수 없습니다. 요청 시 Anthropic에 프롬프트와 화면 캡처가 전송됩니다. 음성은 로컬 Whisper에서 처리합니다.",
   "Connecting to Claude Code…": "Claude Code에 연결 중…",
+  "The earlier conversation is no longer available. Ask again with the details.":
+    "이전 대화를 더 이상 사용할 수 없습니다. 자세한 내용을 포함해 다시 질문하세요.",
   "Install Claude Code, sign in with your Claude account, then refresh Settings.":
     "Claude Code를 설치하고 Claude 계정으로 로그인한 다음 설정을 새로고침하세요.",
   "Claude Code isn’t signed in with a Claude plan. Run claude auth login in a terminal, then try again.":
@@ -19,6 +21,23 @@ const korean = {
     "Claude의 응답이 중간에 잘렸습니다. 이 응답의 작업은 실행되지 않았습니다.",
   "Claude Code couldn’t finish this request. Check that claude works in a terminal, then try again.":
     "Claude Code가 요청을 완료하지 못했습니다. 터미널에서 claude가 작동하는지 확인한 다음 다시 시도하세요.",
+  "Starting voice…": "음성 인식 시작 중…",
+  "Voice ready · On this computer": "음성 준비됨 · 이 컴퓨터에서 처리",
+  "Text only · Voice couldn’t start":
+    "텍스트만 사용 가능 · 음성 인식을 시작하지 못함",
+  "Text only. Voice couldn’t start. Refresh to try again.":
+    "텍스트만 사용할 수 있습니다. 음성 인식을 시작하지 못했습니다. 새로고침하여 다시 시도하세요.",
+  "Voice ready. Press the microphone to start.":
+    "음성 인식이 준비되었습니다. 마이크를 눌러 시작하세요.",
+  "Applies to spoken commands and replies. Speech is recognized on this computer.":
+    "음성 명령과 답변에 적용됩니다. 음성은 이 컴퓨터에서 인식합니다.",
+  "Recognize speech on this computer": "이 컴퓨터에서 음성 인식",
+  "Run simple commands like “scroll down” on this computer. Other requests send text and a screenshot to ChatGPT.":
+    "‘아래로 스크롤’ 같은 간단한 명령은 이 컴퓨터에서 처리합니다. 그 외 요청은 텍스트와 화면 캡처를 ChatGPT로 전송합니다.",
+  "Voice couldn’t start. Try again, or reopen Opensky. You can still type.":
+    "음성 인식을 시작하지 못했습니다. 다시 시도하거나 Opensky를 다시 여세요. 텍스트 입력은 계속 사용할 수 있습니다.",
+  "Voice stopped unexpectedly. Try again.":
+    "음성 인식이 예기치 않게 중단되었습니다. 다시 시도하세요.",
   "Choose TrustedRouter for this key.":
     "이 키를 사용하려면 TrustedRouter를 선택하세요.",
   "TrustedRouter and the model provider receive prompts and screenshots on demand. Voice uses local Whisper.":
@@ -422,6 +441,8 @@ const simplifiedChinese = {
   "Uses your own Claude Code sign-in and Claude plan limits. Opensky never sees the sign-in. Anthropic receives prompts and screenshots on demand. Voice uses local Whisper.":
     "使用你自己的 Claude Code 登录信息，受 Claude 套餐额度限制。Opensky 无法看到登录信息。需要时会将提示词和截图发送给 Anthropic。语音由本地 Whisper 处理。",
   "Connecting to Claude Code…": "正在连接 Claude Code…",
+  "The earlier conversation is no longer available. Ask again with the details.":
+    "之前的对话已不可用。请补充具体信息后重新提问。",
   "Install Claude Code, sign in with your Claude account, then refresh Settings.":
     "请安装 Claude Code，使用 Claude 账户登录，然后刷新设置。",
   "Claude Code isn’t signed in with a Claude plan. Run claude auth login in a terminal, then try again.":
@@ -438,6 +459,21 @@ const simplifiedChinese = {
     "Claude 的回复被截断。其中的操作均未执行。",
   "Claude Code couldn’t finish this request. Check that claude works in a terminal, then try again.":
     "Claude Code 未能完成此请求。请确认 claude 可在终端中正常运行，然后重试。",
+  "Starting voice…": "正在启动语音识别…",
+  "Voice ready · On this computer": "语音已就绪 · 在本机处理",
+  "Text only · Voice couldn’t start": "仅限文字 · 无法启动语音识别",
+  "Text only. Voice couldn’t start. Refresh to try again.":
+    "仅限文字输入。无法启动语音识别。请刷新重试。",
+  "Voice ready. Press the microphone to start.":
+    "语音已就绪。点击麦克风开始说话。",
+  "Applies to spoken commands and replies. Speech is recognized on this computer.":
+    "适用于语音指令和回复。语音在本机识别。",
+  "Recognize speech on this computer": "在本机识别语音",
+  "Run simple commands like “scroll down” on this computer. Other requests send text and a screenshot to ChatGPT.":
+    "“向下滚动”等简单指令在本机执行。其他请求会将文本和截图发送给 ChatGPT。",
+  "Voice couldn’t start. Try again, or reopen Opensky. You can still type.":
+    "无法启动语音识别。请重试或重新打开 Opensky。仍可输入文字。",
+  "Voice stopped unexpectedly. Try again.": "语音识别意外停止。请重试。",
   "Choose TrustedRouter for this key.": "要使用此密钥，请选择 TrustedRouter。",
   "TrustedRouter and the model provider receive prompts and screenshots on demand. Voice uses local Whisper.":
     "提示词和截图会按需发送给 TrustedRouter 和模型提供商。语音由本地 Whisper 处理。",
@@ -921,6 +957,8 @@ const traditionalChinese = {
   "Uses your own Claude Code sign-in and Claude plan limits. Opensky never sees the sign-in. Anthropic receives prompts and screenshots on demand. Voice uses local Whisper.":
     "使用你自己的 Claude Code 登入資訊，受 Claude 方案用量限制。Opensky 無法看到登入資訊。需要時會將提示詞和螢幕截圖傳送給 Anthropic。語音由本機 Whisper 處理。",
   "Connecting to Claude Code…": "正在連線至 Claude Code…",
+  "The earlier conversation is no longer available. Ask again with the details.":
+    "先前的對話已無法使用。請補充具體資訊後重新提問。",
   "Install Claude Code, sign in with your Claude account, then refresh Settings.":
     "請安裝 Claude Code，使用 Claude 帳號登入，然後重新整理設定。",
   "Claude Code isn’t signed in with a Claude plan. Run claude auth login in a terminal, then try again.":
@@ -937,6 +975,21 @@ const traditionalChinese = {
     "Claude 的回覆遭到截斷。其中的動作均未執行。",
   "Claude Code couldn’t finish this request. Check that claude works in a terminal, then try again.":
     "Claude Code 無法完成這項請求。請確認 claude 可在終端機中正常執行，然後再試一次。",
+  "Starting voice…": "正在啟動語音辨識…",
+  "Voice ready · On this computer": "語音已就緒 · 在本機處理",
+  "Text only · Voice couldn’t start": "僅限文字 · 無法啟動語音辨識",
+  "Text only. Voice couldn’t start. Refresh to try again.":
+    "僅限文字輸入。無法啟動語音辨識。請重新整理再試一次。",
+  "Voice ready. Press the microphone to start.":
+    "語音已就緒。按一下麥克風開始說話。",
+  "Applies to spoken commands and replies. Speech is recognized on this computer.":
+    "適用於語音指令和回覆。語音在本機辨識。",
+  "Recognize speech on this computer": "在本機辨識語音",
+  "Run simple commands like “scroll down” on this computer. Other requests send text and a screenshot to ChatGPT.":
+    "「向下捲動」等簡單指令會在本機執行。其他要求會將文字和螢幕截圖傳送給 ChatGPT。",
+  "Voice couldn’t start. Try again, or reopen Opensky. You can still type.":
+    "無法啟動語音辨識。請再試一次或重新開啟 Opensky。仍可輸入文字。",
+  "Voice stopped unexpectedly. Try again.": "語音辨識意外停止。請再試一次。",
   "Choose TrustedRouter for this key.": "要使用此金鑰，請選擇 TrustedRouter。",
   "TrustedRouter and the model provider receive prompts and screenshots on demand. Voice uses local Whisper.":
     "提示詞和螢幕截圖會按需傳送給 TrustedRouter 和模型供應商。語音由本機 Whisper 處理。",

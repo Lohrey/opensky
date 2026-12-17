@@ -42,7 +42,7 @@ const messages = {
 };
 const connecting = "Connecting to Claude Code…";
 const forgotten =
-  "The earlier conversation is no longer available. Please ask again with the details.";
+  "The earlier conversation is no longer available. Ask again with the details.";
 const failure = (name) => Error(messages[name]);
 
 function command(env = process.env, exists = existsSync) {
