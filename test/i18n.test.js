@@ -56,6 +56,25 @@ test("German regional variants select German and keep command syntax in English"
     );
 });
 
+test("German covers every voice status in Settings", () => {
+  const source = require("node:fs").readFileSync(
+    require.resolve("../app/setup.js"),
+    "utf8",
+  );
+  const [block] = source.match(/const speechText = \{[\s\S]*?\n\};/);
+  const texts = [...block.matchAll(/"([^"]+)"/g)].map(([, text]) => text);
+  assert.equal(texts.length, 16);
+  for (const text of texts) assert.notEqual(translate("de", text), text);
+  // Say where audio and requests go, with and without the packaged server.
+  assert.match(
+    translate(
+      "de",
+      "Run simple commands like “scroll down” on this computer. Other requests send text and a screenshot to ChatGPT.",
+    ),
+    /„scroll down“.*auf diesem Computer.*Bildschirmfoto an ChatGPT/,
+  );
+});
+
 test("the approval reset notice uses the localized Settings option", () => {
   const html = require("node:fs").readFileSync(
     require.resolve("../app/bar.html"),
