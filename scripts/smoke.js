@@ -1195,6 +1195,7 @@ app
       ["zh-Hans", "退出 Opensky"],
       ["zh-Hant", "結束 Opensky"],
       ["ko-KR", "Opensky 종료"],
+      ["de-DE", "Opensky beenden"],
     ]) {
       await run(`setUiLanguage("${locale}"); openSettings()`);
       assert.equal(await run('$("quitLabel").textContent'), label);

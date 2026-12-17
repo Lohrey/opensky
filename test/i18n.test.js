@@ -12,6 +12,31 @@ test("Korean regional variants select Korean and unsupported UI locales fall bac
   assert.equal(translate("ko", "External diagnostic"), "External diagnostic");
 });
 
+test("German regional variants select German and keep command syntax in English", () => {
+  for (const locale of ["de", "de-DE", "de_AT", "DE-ch"])
+    assert.equal(language(locale), "de");
+  for (const locale of ["den", "nds-DE", "en-DE"])
+    assert.equal(language(locale), "en");
+  assert.equal(translate("de", "Start listening"), "Zuhören starten");
+  assert.equal(translate("de", "External diagnostic"), "External diagnostic");
+  // The built-in command syntax stays English, so hints must quote it as is.
+  for (const text of [
+    "Say or type “click 1” or “hide numbers”.",
+    "No matching number. Try “show numbers”.",
+  ])
+    for (const [, command] of text.matchAll(/“([^”]+)”/g))
+      assert.ok(translate("de", text).includes("„" + command + "“"));
+  const privacy = translate(
+    "de",
+    "Opening Opensky will stream your mic and primary screen to {provider} until you stop. API charges may apply.",
+    { provider: translate("de", "OpenRouter and Google") },
+  );
+  assert.match(
+    privacy,
+    /Mikrofon und Hauptbildschirm an OpenRouter und Google, bis du stoppst.*API-Kosten/,
+  );
+});
+
 test("the approval reset notice uses the localized Settings option", () => {
   const html = require("node:fs").readFileSync(
     require.resolve("../app/bar.html"),
@@ -20,7 +45,7 @@ test("the approval reset notice uses the localized Settings option", () => {
   const label = html.match(/<option value="all">([^<]+)<\/option>/)[1];
   const notice =
     "Connection changed. Action approval was reset to {mode}. You can change it in Settings.";
-  for (const locale of ["en", "ko", "zh-Hans", "zh-Hant"]) {
+  for (const locale of ["en", "de", "ko", "zh-Hans", "zh-Hant"]) {
     const mode = translate(locale, label);
     const message = translate(locale, notice, { mode });
     assert.ok(message.includes(mode));
@@ -95,6 +120,10 @@ test("the action approval warning covers the risks in every UI language", () => 
       "en",
       /type.*keyboard shortcuts.*record your screen.*clipboard.*Numbered selections/,
     ],
+    [
+      "de",
+      /tippen.*Tastenkürzel.*Bildschirm aufnehmen.*Zwischenablage.*Nummerierte/,
+    ],
     ["ko", /텍스트.*단축키.*녹화.*클립보드.*번호/],
     ["zh-Hans", /输入.*快捷键.*录制.*剪贴板.*编号/],
     ["zh-Hant", /輸入.*快速鍵.*錄製.*剪貼簿.*編號/],
@@ -138,6 +167,7 @@ test("static localization updates text and ARIA, but not option values or script
     querySelectorAll: () => [element],
   };
   for (const [locale, settings, voice] of [
+    ["de", "Einstellungen", "Zuhören starten"],
     ["ko", "설정", "음성 시작"],
     ["zh-Hans", "设置", "启动语音"],
     ["zh-Hant", "設定", "啟動語音"],
