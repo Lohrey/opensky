@@ -13,6 +13,7 @@ const {
   environment,
   normalize,
 } = require("../app/claude-code");
+const { validate } = require("../app/commands");
 const { availableKey, defaults, saveConfig } = require("../app/providers");
 const { hints } = require("../app/controls/map");
 const { translate } = require("../app/i18n");
@@ -26,7 +27,12 @@ function screen(name, width = 1440, height = 900) {
   data.write(name, 30);
   return "data:image/png;base64," + data.toString("base64");
 }
-const plan = { subscriptionType: "Claude Pro", apiProvider: "firstParty" };
+const plan = {
+  subscriptionType: "Claude Pro",
+  apiProvider: "firstParty",
+  email: "first@example.com",
+  organization: "Example",
+};
 const desktop = "mcp__opensky__desktop";
 const init = {
   tools: [desktop],
@@ -38,7 +44,11 @@ const init = {
 // Speaks the line protocol recorded from Claude Code 2.1.349. No process,
 // network, sign-in or model is involved.
 class FakeCli extends EventEmitter {
-  constructor(args, script, { account = plan, report } = {}) {
+  constructor(
+    args,
+    script,
+    { account = plan, report, subtype = "success" } = {},
+  ) {
     super();
     Object.assign(this, { args, sent: [], replies: new Map(), seq: 0 });
     this.killed = false;
@@ -51,7 +61,7 @@ class FakeCli extends EventEmitter {
         this.out({
           type: "control_response",
           response: {
-            subtype: "success",
+            subtype,
             request_id: message.request_id,
             response: { account },
           },
@@ -59,7 +69,16 @@ class FakeCli extends EventEmitter {
       if (message.type === "control_response")
         this.replies.get(message.response.request_id)?.(message.response);
       if (message.type !== "user") return;
-      this.out({ type: "system", subtype: "init", ...init, ...report });
+      const tools = this.args.includes("--mcp-config")
+        ? {}
+        : { tools: [], mcp_servers: [] };
+      this.out({
+        type: "system",
+        subtype: "init",
+        ...init,
+        ...tools,
+        ...report,
+      });
       try {
         await script?.(this, message.message.content);
       } catch (error) {
@@ -234,8 +253,15 @@ test("without a Claude plan no screenshot is taken and nothing is sent", async (
     { ...plan, apiProvider: "bedrock" },
     { subscriptionType: "Claude Pro" },
     { ...plan, subscriptionType: { private: "value" } },
+    { ...plan, subscriptionType: ["Claude Pro"] },
+    { ...plan, subscriptionType: " " },
+    { ...plan, subscriptionType: "Claude API" },
+    { ...plan, subscriptionType: "Claude Pro trial" },
+    "error",
   ]) {
-    const { bot, log } = client(null, { cli: { account } });
+    // A failed response doesn't count, even if it describes a plan.
+    const cli = account === "error" ? { subtype: "error" } : { account };
+    const { bot, log } = client(null, { cli });
     await bot.ask("Click Save");
     assert.match(log.errors[0], /claude auth login/);
     assert.equal(log.frames, 0);
@@ -243,7 +269,8 @@ test("without a Claude plan no screenshot is taken and nothing is sent", async (
     assert.equal(log.clis[0].killed, true);
   }
   const start = (account) => (args) => new FakeCli(args, null, { account });
-  assert.equal(await claudePlan(start(plan)), "Claude Pro");
+  for (const name of ["Pro", "Max", "Team", "Enterprise"])
+    await claudePlan(start({ ...plan, subscriptionType: "Claude " + name }));
   await assert.rejects(claudePlan(start({})), /isn’t signed in/);
 });
 
@@ -256,6 +283,203 @@ test("the account is checked again for every request", async () => {
   assert.equal(log.frames, 1);
   assert.deepEqual(log.done, ["Done"]);
   assert.match(log.errors[0], /isn’t signed in/);
+});
+
+test("earlier requests stay with the account that made them", async () => {
+  const other = { ...plan, email: "second@example.com" };
+  const unknown = { ...plan, email: undefined };
+  for (const [first, second, kept] of [
+    [plan, plan, true],
+    [plan, other, false],
+    [plan, { ...plan, organization: "Other" }, false],
+    [unknown, unknown, false],
+  ]) {
+    const cli = { account: first };
+    const { bot, log } = client((cli) => cli.answer("Saved"), { cli });
+    await bot.ask("Save the private form");
+    cli.account = second;
+    await bot.ask("Click Next");
+    const sent = JSON.stringify(log.clis[1].prompt);
+    assert.equal(/private form/.test(sent), kept);
+    assert.doesNotMatch(sent, /example\.com/);
+
+    // A follow-up has nothing to refer to anymore, so it looks at the screen.
+    cli.account = first;
+    const frames = log.frames;
+    await bot.ask("What did I just ask?");
+    const last = log.clis.at(-1);
+    assert.equal(log.frames - frames, kept ? 0 : 1);
+    assert.equal(last.args.includes("--mcp-config"), !kept);
+    if (!kept) assert.doesNotMatch(JSON.stringify(last.prompt), /Click Next/);
+    assert.deepEqual(log.errors, []);
+    assert(log.clis.every((cli) => cli.killed));
+  }
+});
+
+test("a question about the conversation stays text-only for the whole turn", async () => {
+  let hints = 0;
+  const { bot, log } = client(
+    (cli) => cli.answer(["The train.", "The train.", "Tours"][log.frames]),
+    { observe: async () => (hints++, "") },
+  );
+  bot.history = [
+    { role: "user", content: "Compare a ferry and a train." },
+    { role: "assistant", content: "The train is faster." },
+  ];
+  bot.account = JSON.stringify([plan.email, plan.organization]);
+  const question = "Which one did you recommend?";
+  await bot.ask(question);
+  const [cli] = log.clis;
+  assert.deepEqual([log.frames, hints, log.acts], [0, 0, []]);
+  assert.deepEqual(log.errors, []);
+  for (const flag of ["--mcp-config", "--allowedTools"])
+    assert.equal(cli.args.includes(flag), false);
+  assert.match(cli.args.at(-1), /No current screen or desktop actions/);
+  // Other programs can read the command line.
+  assert.doesNotMatch(cli.args.join(" "), /Keep it short|ferry/);
+  assert(cli.prompt.every((part) => part.type === "text"));
+  assert.match(JSON.stringify(cli.prompt), /ferry.*Keep it short|Keep.*ferry/);
+
+  await bot.ask("Read the page heading.");
+  assert.deepEqual([log.frames, hints], [1, 1]);
+  assert(log.clis[1].args.includes("--mcp-config"));
+  assert.equal(log.clis[1].prompt[0].type, "image");
+
+  for (const script of [
+    (cli) => cli.begin("t1"),
+    (cli) => void cli.call("t1", click),
+    (cli) => void cli.turn("t1", click),
+  ]) {
+    const { bot, log } = client(script, {
+      observe: async () => assert.fail("No controls for a discussion"),
+    });
+    bot.history = [{ role: "user", content: "Compare them." }];
+    bot.account = JSON.stringify([plan.email, plan.organization]);
+    await bot.ask(question);
+    assert.deepEqual(log.errors, ["Unsupported tool request."]);
+    assert.deepEqual([log.frames, log.acts, log.done], [0, [], []]);
+  }
+});
+
+test("a call from an older message never runs", async () => {
+  for (const script of [
+    // The newer message has finished.
+    (cli) => {
+      cli.begin("t1");
+      cli.stop();
+      cli.begin("t2");
+      cli.stop();
+      cli.call("t1", click);
+    },
+    // The newer message starts before the waiting call can go on.
+    (cli) => {
+      cli.begin("t1");
+      cli.call("t1", click);
+      cli.stop();
+      cli.begin("t2");
+    },
+    // The older message never finished.
+    (cli) => {
+      cli.begin("t1");
+      cli.call("t1", click);
+      cli.begin("t2");
+      cli.stop();
+    },
+  ]) {
+    const { bot, log } = client(script);
+    await bot.ask("Click Save");
+    assert.deepEqual(log.acts, []);
+    assert.deepEqual(log.done, []);
+    assert.match(log.errors[0], /couldn’t finish/);
+  }
+  // A message that starts during an action ends the request.
+  let release;
+  const { bot, log } = client(
+    async (cli) => {
+      cli.turn("t1", click);
+      await until(() => release);
+      cli.begin("t2");
+    },
+    { act: () => new Promise((resolve) => (release = resolve)) },
+  );
+  await bot.ask("Click Save");
+  release();
+  assert.match(log.errors[0], /couldn’t finish/);
+  assert.equal(log.frames, 1);
+});
+
+test("two calls run in the order of the message, not of their arrival", async () => {
+  let replies;
+  const { bot, log } = client(async (cli) => {
+    cli.begin("t1", "t2");
+    cli.stop();
+    const second = cli.call("t2", [{ action: "press", text: "enter" }]);
+    const first = cli.call("t1", click);
+    replies = await Promise.all([first, second]);
+    cli.answer("Done");
+  });
+  await bot.ask("Click Save and press enter");
+  assert.deepEqual(log.errors, []);
+  assert.deepEqual(
+    log.acts.flat().map((step) => step.action),
+    ["click"],
+  );
+  assert.equal(replies[0].isError, undefined);
+  assert.equal(replies[1].isError, true);
+});
+
+test("nothing starts after a result or an assistant error", async () => {
+  const success = { type: "result", subtype: "success", result: "Done" };
+  const error = { type: "assistant", error: "server_error" };
+  // The call arrives in the same turn as the result.
+  const late = client((cli) => {
+    cli.begin("t1");
+    cli.stop("end_turn");
+    cli.out(success);
+    cli.call("t1", [{ action: "label", text: "Here", x: 1, y: 1 }]);
+    cli.turn("t2", click);
+  });
+  await late.bot.ask("Click Save");
+  for (let i = 0; i < 20; i++) await tick();
+  assert.deepEqual(late.log.acts, []);
+  assert.deepEqual(late.log.done, ["Done"]);
+
+  for (const script of [
+    // A failed turn never becomes successful.
+    (cli) => {
+      cli.out(error);
+      cli.turn("t1", click);
+      cli.out(success);
+    },
+    // Waiting calls are released and don't run.
+    (cli) => {
+      cli.begin("t1");
+      cli.call("t1", click);
+      cli.out(error);
+      cli.stop();
+      cli.out(success);
+    },
+    (cli) => {
+      cli.begin("t1");
+      cli.call("t1", click);
+      cli.out(success);
+      cli.stop();
+    },
+    // The tool call of a finished message was never answered.
+    (cli) => {
+      cli.begin("t1");
+      cli.stop();
+      cli.out(success);
+      cli.call("t1", click);
+    },
+  ]) {
+    const { bot, log } = client(script);
+    await bot.ask("Click Save");
+    for (let i = 0; i < 20; i++) await tick();
+    assert.deepEqual([log.acts, log.done], [[], []]);
+    assert.equal(log.errors.length, 1);
+    assert.match(log.errors[0], /couldn’t finish/);
+  }
 });
 
 test("extra tools, servers, plugins or an API key end the run before any action", async () => {
@@ -539,6 +763,46 @@ test("positions outside the screenshot stay invalid", () => {
   const [outside] = normalize([{ action: "click", x: 1500, y: 10 }], size);
   assert(outside.x > 1000);
   assert.equal(normalize("steps", size), "steps");
+  // The tolerance is two pixels of the frame, whatever its size.
+  for (const [width, height] of [
+    [640, 400],
+    [1440, 900],
+    [3840, 2160],
+  ])
+    for (const [x, y] of [
+      [0, 0],
+      [7, 13],
+      [width - 9, height - 11],
+    ])
+      for (const extra of [0, 1, 2, 3, 4]) {
+        const run = (dx, dy) =>
+          validate(
+            normalize(
+              [
+                {
+                  action: "box",
+                  x,
+                  y,
+                  w: width - x + dx,
+                  h: height - y + dy,
+                },
+              ],
+              { width, height },
+            ),
+          );
+        for (const region of [
+          [extra, 0],
+          [0, extra],
+        ])
+          if (extra > 2) assert.throws(() => run(...region), /Invalid/);
+          else {
+            const [box] = run(...region);
+            assert(Math.abs(box.x + box.w - 1000) < 1e-9);
+            assert(Math.abs(box.y + box.h - 1000) < 1e-9);
+          }
+      }
+  const [text] = normalize([{ action: "box", x: 14, w: "40" }], size);
+  assert.equal(typeof text.w, "string");
   const item = { role: "button", name: "Save", x: 500, y: 500 };
   assert.match(hints([item]), /\["button","Save",500,500\]/);
   assert.match(hints([item], size), /\["button","Save",720,450\]/);

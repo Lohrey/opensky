@@ -19,6 +19,8 @@ const { Speech, noTranscript } = require("./speech");
 const server = "opensky";
 const toolName = "mcp__" + server + "__" + tool.name;
 const models = ["opus", "sonnet", "haiku"];
+// The plan names the CLI reports. Anything else counts as signed out.
+const plans = /^Claude (?:Pro|Max|Team|Enterprise)$/;
 const maxRounds = 20;
 const silence = 120000;
 
@@ -92,8 +94,9 @@ function environment(source = process.env) {
 }
 
 // No built-in tools, user settings, hooks, plugins, memory or saved sessions.
-// Nothing here depends on the user, because other programs can read it.
-function options(model) {
+// Nothing here depends on the user, because other programs can read it. A
+// question about the conversation gets its own instructions and no tool at all.
+function options(model, dialogue) {
   return [
     "-p",
     ...["--input-format", "stream-json"],
@@ -103,20 +106,22 @@ function options(model) {
     ...["--tools", ""],
     ...["--setting-sources", ""],
     "--strict-mcp-config",
-    ...[
-      "--mcp-config",
-      JSON.stringify({
-        mcpServers: { [server]: { type: "sdk", name: server } },
-      }),
-    ],
-    ...["--allowedTools", toolName],
+    ...(dialogue
+      ? []
+      : [
+          "--mcp-config",
+          JSON.stringify({
+            mcpServers: { [server]: { type: "sdk", name: server } },
+          }),
+          ...["--allowedTools", toolName],
+        ]),
     ...["--permission-mode", "dontAsk"],
     "--disable-slash-commands",
     "--no-session-persistence",
     "--no-chrome",
     ...["--model", model],
     ...["--effort", "low"],
-    ...["--system-prompt", system],
+    ...["--system-prompt", dialogue ?? system],
   ];
 }
 
@@ -143,16 +148,13 @@ for (const key of ["x", "y", "w", "h"])
     description: "Pixels in the latest screenshot",
   };
 
-// Allow a rounding error of two pixels at the edge. Anything further outside
-// stays invalid, so validate() rejects it before an action runs.
+// Allow a rounding error of two pixels at the edge, measured before scaling.
+// Anything further outside stays invalid, so validate() rejects it.
+const slack = 2;
 function normalize(steps, { width, height }) {
   if (!Array.isArray(steps)) return steps;
-  const scale = (value, size) =>
-    !Number.isFinite(value)
-      ? value
-      : value > size && value <= size + 2
-        ? 1000
-        : (value * 1000) / size;
+  const within = (value, size) =>
+    Number.isFinite(value) && value >= size && value <= size + slack;
   return steps.map((step) => {
     if (!step || typeof step !== "object") return step;
     const next = { ...step };
@@ -160,10 +162,12 @@ function normalize(steps, { width, height }) {
       ["x", "w", width],
       ["y", "h", height],
     ]) {
+      if (within(next[start], size)) next[start] = size;
+      const touches = within(next[start] + next[length], size);
       for (const key of [start, length])
-        if (next[key] != null) next[key] = scale(next[key], size);
-      const end = next[start] + next[length];
-      if (end > 1000 && end < 1003) next[length] = 1000 - next[start];
+        if (Number.isFinite(next[key])) next[key] = (next[key] * 1000) / size;
+      // Subtract after scaling, so rounding can't push the sum past the edge.
+      if (touches) next[length] = 1000 - next[start];
     }
     return next;
   });
@@ -181,8 +185,9 @@ function launch(args) {
 
 // Speaks the CLI's stream-json protocol for one request.
 class Session {
-  constructor(model, { start = launch, timeout = silence } = {}) {
+  constructor(model, { start = launch, timeout = silence, dialogue } = {}) {
     this.timeout = timeout;
+    this.tools = dialogue ? [] : [toolName];
     this.owners = new Map();
     this.seen = new Set();
     this.ready = new Promise((resolve, reject) => {
@@ -197,7 +202,7 @@ class Session {
     this.ready.catch(() => {});
     this.result.catch(() => {});
     try {
-      this.child = start(options(model));
+      this.child = start(options(model, dialogue));
     } catch (error) {
       const known = Object.values(messages).includes(error.message);
       this.close(known ? error : failure("failed"));
@@ -209,7 +214,7 @@ class Session {
     this.child.once("exit", () => this.close(failure("failed")));
     this.child.stdin.on("error", () => {});
     createInterface({ input: this.child.stdout }).on("line", (line) => {
-      if (this.closed) return;
+      if (this.closed || this.ended) return;
       let message;
       try {
         message = JSON.parse(line);
@@ -236,7 +241,7 @@ class Session {
   // Only silence from Claude counts, not the time an approval or action takes.
   watch() {
     clearTimeout(this.timer);
-    if (this.closed || this.running || this.idle) return;
+    if (this.closed || this.ended || this.running || this.idle) return;
     this.timer = setTimeout(() => this.close(failure("timeout")), this.timeout);
   }
   close(error = Error("Cancelled")) {
@@ -245,8 +250,15 @@ class Session {
     clearTimeout(this.timer);
     this.refused(error);
     this.failed(error);
-    for (const message of new Set(this.owners.values())) message.end();
+    this.expire();
     this.child?.kill();
+  }
+  // Only calls of the current message may run. This releases waiting calls,
+  // which then find that their message is no longer the current one.
+  expire() {
+    this.message?.end();
+    this.message = null;
+    this.owners.clear();
   }
   ask(content, handlers) {
     Object.assign(this, handlers);
@@ -264,7 +276,7 @@ class Session {
     switch (message?.type) {
       case "control_response":
         if (message.response?.request_id === "start")
-          this.account(message.response.response?.account);
+          this.account(message.response);
         break;
       case "control_request":
         this.control(message);
@@ -276,33 +288,44 @@ class Session {
         if (message.subtype === "init") this.check(message);
         break;
       case "assistant":
-        if (message.error) this.problem = message.error;
+        // A later success result must not turn this into an answer.
+        if (message.error)
+          throw this.explain(message.error, message.message?.content);
         break;
       case "result":
         this.end(message);
     }
   }
   // The CLI describes its account before it has received any request data.
-  account(account) {
+  account({ subtype, response }) {
+    if (this.identified) return;
+    const account = subtype === "success" ? response?.account : null;
     if (
       typeof account?.subscriptionType !== "string" ||
-      !account.subscriptionType ||
+      !plans.test(account.subscriptionType) ||
       account.apiKeySource ||
       account.apiProvider !== "firstParty"
     )
       throw failure("signIn");
+    this.identified = true;
     this.idle = true;
     this.watch();
-    this.opened(account.subscriptionType);
+    // Tells accounts apart in memory. It is never shown, stored or sent.
+    const { email, organization } = account;
+    this.opened(
+      typeof email === "string" && email
+        ? JSON.stringify([email, organization])
+        : null,
+    );
   }
   // An older CLI could ignore an option. Never act for one with other tools.
   check({ tools, mcp_servers: servers, plugins = [], apiKeySource }) {
     if (
       !Array.isArray(tools) ||
-      tools.length !== 1 ||
-      tools[0] !== toolName ||
+      tools.length !== this.tools.length ||
+      tools[0] !== this.tools[0] ||
       !Array.isArray(servers) ||
-      servers.some(({ name }) => name !== server) ||
+      servers.some(({ name }) => !this.tools.length || name !== server) ||
       !Array.isArray(plugins) ||
       plugins.some((plugin) => plugin?.path !== "builtin")
     )
@@ -310,23 +333,39 @@ class Session {
     if (apiKeySource !== "none") throw failure("signIn");
     this.checked = true;
   }
+  explain(problem, detail) {
+    if (problem === "authentication_failed") return failure("signIn");
+    const limited =
+      problem === "rate_limit" ||
+      /\blimit\b/i.test(JSON.stringify(detail ?? ""));
+    return failure(limited ? "limit" : "failed");
+  }
   end({ is_error, subtype, result }) {
-    if (is_error || subtype !== "success") {
-      if (this.problem === "authentication_failed") throw failure("signIn");
-      const limited =
-        this.problem === "rate_limit" || /\blimit\b/i.test(String(result));
-      throw failure(limited ? "limit" : "failed");
-    }
-    if (this.running || !this.checked || typeof result !== "string")
+    if (is_error || subtype !== "success") throw this.explain(null, result);
+    if (
+      this.running ||
+      !this.checked ||
+      typeof result !== "string" ||
+      // The last message was cut short or still has an unanswered call.
+      (this.message &&
+        (!this.message.complete || this.message.stopReason === "tool_use"))
+    )
       throw failure("failed");
+    // Stop here, not when the caller gets around to closing the session.
+    this.ended = true;
+    this.expire();
+    this.watch();
     this.finished(result.trim());
   }
 
   stream(event) {
     if (event?.type === "message_start") {
+      // Claude can't go on while its last action still runs.
+      if (this.running) throw failure("failed");
+      this.expire();
       let end;
       const stopped = new Promise((resolve) => (end = resolve));
-      this.message = { stopped, end, calls: 0, text: "" };
+      this.message = { stopped, end, text: "" };
       this.onRound?.();
     }
     const current = this.message;
@@ -334,8 +373,12 @@ class Session {
     if (
       event.type === "content_block_start" &&
       event.content_block?.type === "tool_use"
-    )
-      this.owners.set(event.content_block.id, current);
+    ) {
+      if (!this.tools.length) throw unexpected();
+      const { id } = event.content_block;
+      current.first ??= id;
+      this.owners.set(id, current);
+    }
     if (
       event.type === "content_block_delta" &&
       event.delta?.type === "text_delta"
@@ -361,6 +404,7 @@ class Session {
       return;
     }
     const { id, method, params } = request.message ?? {};
+    if (method === "tools/call" && !this.tools.length) throw unexpected();
     const send = (body) =>
       reply({
         subtype: "success",
@@ -398,10 +442,15 @@ class Session {
     // The CLI starts a tool before the message is complete. Wait, because a
     // declined or cut off message must not cause any action.
     await message.stopped;
-    if (this.closed) return null;
-    if (!message.complete || message.stopReason !== "tool_use")
+    if (this.closed || this.ended) return null;
+    if (
+      this.message !== message ||
+      !message.complete ||
+      message.stopReason !== "tool_use"
+    )
       throw failure("failed");
-    if (++message.calls > 1)
+    // Go by the order in the message. The calls can arrive the other way round.
+    if (id !== message.first)
       return rejected(
         "Nothing ran. Send one tool call, then check its result before the next one.",
       );
@@ -415,6 +464,7 @@ class Session {
     }
   }
 }
+const unexpected = () => Error("Unsupported tool request.");
 const rejected = (text) => ({
   isError: true,
   content: [{ type: "text", text }],
@@ -470,13 +520,26 @@ class ClaudeCode {
       }
       if (signal.aborted) return;
       this.status(this.tr?.(connecting) ?? connecting);
-      session = new Session(this.model || models[0], { start: this.start });
-      // Check the account first. Without a plan, no screenshot is taken.
-      await session.ready;
-      if (signal.aborted) return;
+      let dialogue;
+      for (;;) {
+        // A question about the conversation gets no screenshot and no tool.
+        dialogue = conversation(text, this.history);
+        session = new Session(this.model || models[0], {
+          start: this.start,
+          dialogue: dialogue?.[0].content,
+        });
+        // Check the account first. Without a plan, no screenshot is taken.
+        const account = await session.ready;
+        if (signal.aborted) return;
+        const same = account !== null && account === this.account;
+        this.account = account;
+        if (same || !this.history.length) break;
+        // Another or an unknown account must not see the earlier requests.
+        this.history = [];
+        if (!dialogue) break;
+        session.close();
+      }
       const turn = { signal, invalid: 0 };
-      // A question about the conversation needs no screenshot.
-      const dialogue = conversation(text, this.history);
       if (!dialogue) this.status("Looking…");
       const screen = dialogue ? [] : await this.look(turn);
       if (signal.aborted) return;
@@ -623,6 +686,7 @@ class ClaudeCode {
     this.round?.abort();
     this.speech.reset();
     this.history = [];
+    this.account = null;
   }
   fail(message) {
     if (this.closed) return;
@@ -635,7 +699,7 @@ class ClaudeCode {
 async function claudePlan(start) {
   const session = new Session(models[0], { start, timeout: 20000 });
   try {
-    return await session.ready;
+    await session.ready;
   } finally {
     session.close();
   }
